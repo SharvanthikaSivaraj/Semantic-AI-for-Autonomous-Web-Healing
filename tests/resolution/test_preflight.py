@@ -87,6 +87,7 @@ def test_check_runner_environment_modes(monkeypatch):
     assert check_runner_environment(SubprocessRunner()) is None
     msg = check_runner_environment(StubRunner(False, "No module named 'agent'"))
     assert msg and "pip install -e ." in msg
+    monkeypatch.delenv("RUNNER", raising=False)  # auto
     monkeypatch.delenv("ALLOW_UNSAFE_SUBPROCESS_RUNNER")
     monkeypatch.setattr("service.resolution.test_runner.docker_usable", lambda: False)
     assert "ALLOW_UNSAFE_SUBPROCESS_RUNNER" in (check_runner_environment() or "")

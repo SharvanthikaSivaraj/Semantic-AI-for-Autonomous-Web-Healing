@@ -1,8 +1,6 @@
 """Regression tests for the sandbox-escape finding (audit probe that wrote /tmp/AUDIT_ESCAPE_PROOF.txt)."""
 import logging
 from pathlib import Path
-import shutil
-import subprocess
 
 import pytest
 
@@ -115,6 +113,7 @@ def test_escape_probe_is_rejected_and_writes_nothing(tmp_path):
 
 
 def test_refuses_without_docker_and_without_opt_in(tmp_path, monkeypatch):
+    monkeypatch.delenv("RUNNER", raising=False)  # the production default: auto
     monkeypatch.delenv("ALLOW_UNSAFE_SUBPROCESS_RUNNER", raising=False)
     monkeypatch.setattr("service.resolution.test_runner.docker_usable", lambda: False)
     with pytest.raises(RunnerUnavailable, match="ALLOW_UNSAFE_SUBPROCESS_RUNNER"):
@@ -128,6 +127,7 @@ def test_refuses_without_docker_and_without_opt_in(tmp_path, monkeypatch):
 
 
 def test_opt_in_stamps_process_only_and_warns(tmp_path, monkeypatch, caplog):
+    monkeypatch.delenv("RUNNER", raising=False)  # auto, Docker mocked absent
     monkeypatch.setenv("ALLOW_UNSAFE_SUBPROCESS_RUNNER", "1")
     monkeypatch.setattr("service.resolution.test_runner.docker_usable", lambda: False)
     with caplog.at_level(logging.WARNING):
@@ -141,9 +141,30 @@ def test_opt_in_stamps_process_only_and_warns(tmp_path, monkeypatch, caplog):
 
 
 def test_docker_selected_by_default_when_usable(monkeypatch):
+    monkeypatch.delenv("RUNNER", raising=False)  # auto
     monkeypatch.setattr("service.resolution.test_runner.docker_usable", lambda: True)
     runner = get_test_runner()
     assert isinstance(runner, DockerRunner) and runner.isolation == "container"
+    # Docker wins over the process-only opt-in, and works without it.
+    monkeypatch.delenv("ALLOW_UNSAFE_SUBPROCESS_RUNNER", raising=False)
+    assert isinstance(get_test_runner(), DockerRunner)
+
+
+@pytest.mark.parametrize("mode", ["subprocess", "auto"])
+def test_process_only_always_needs_the_explicit_opt_in(monkeypatch, mode):
+    monkeypatch.setenv("RUNNER", mode)
+    monkeypatch.delenv("ALLOW_UNSAFE_SUBPROCESS_RUNNER", raising=False)
+    monkeypatch.setattr("service.resolution.test_runner.docker_usable", lambda: False)
+    with pytest.raises(RunnerUnavailable, match="ALLOW_UNSAFE_SUBPROCESS_RUNNER"):
+        get_test_runner()
+
+
+def test_runner_docker_refuses_when_docker_is_unusable_even_with_opt_in(monkeypatch):
+    monkeypatch.setenv("RUNNER", "docker")
+    monkeypatch.setenv("ALLOW_UNSAFE_SUBPROCESS_RUNNER", "1")
+    monkeypatch.setattr("service.resolution.test_runner.docker_usable", lambda: False)
+    with pytest.raises(RunnerUnavailable, match="docker"):
+        get_test_runner()
 
 
 def test_new_non_allowlisted_import_needs_human_attention(tmp_path):
@@ -173,11 +194,8 @@ def test_report_markdown_shows_isolation(tmp_path):
     assert "process-only" in bundle.meta_path.read_text()
 
 
-@pytest.mark.skipif(shutil.which("docker") is None, reason="docker CLI not available")
+@pytest.mark.docker
 def test_docker_runner_cannot_write_outside_container(tmp_path):
-    img = DockerRunner().image
-    if subprocess.run(["docker", "image", "inspect", img], capture_output=True).returncode != 0:
-        pytest.skip(f"runner image {img} not built")
     marker = tmp_path / "host_marker.txt"
     sandbox = tmp_path / "sb"
     sandbox.mkdir()

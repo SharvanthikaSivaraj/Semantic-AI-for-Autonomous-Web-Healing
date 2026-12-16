@@ -4,21 +4,26 @@ on:
   push:
   pull_request:
 
+# Read-only: no job can write to the repository (guarded by tests/api/test_demo_and_guards.py).
 permissions:
   contents: read
+
+# Actions are pinned to full commit SHAs (tag in the trailing comment); both run on Node 24.
+#   actions/checkout     v7.0.1 -> 3d3c42e5aac5ba805825da76410c181273ba90b1
+#   actions/setup-python v7.1.0 -> 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
 
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false  # every Python version reports its own result
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
-      # TODO: pin third-party actions to full commit SHAs when online
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
@@ -29,10 +34,9 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Fast test suite
-        env:
-          # Unit tests run fixture patches locally; production default requires Docker.
-          ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
-        run: pytest tests -q -m "not live and not slow"
+        # tests/conftest.py pins RUNNER=subprocess per test, so results do not depend on the Docker
+        # preinstalled on this runner. Docker-marked tests run in the docker-runner job.
+        run: pytest tests -q -m "not live and not slow and not docker"
       - name: Dependency audit (informational)
         continue-on-error: true
         run: pip-audit -r requirements.txt
@@ -40,11 +44,17 @@ jobs:
   benchmark-offline:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      # Harness validation only: every patch here is a hand-written golden fix from the repository,
+      # no LLM-written code runs in this job, so process-only verification is acceptable. Never set
+      # these in a job (or deployment) that verifies LLM output.
+      RUNNER: subprocess
+      ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -52,18 +62,39 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
           pip install -e .
       - name: Slow tests
-        env:
-          ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
         run: pytest tests -q -m "slow"
       - name: Offline benchmark
-        env:
-          ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
         run: python -m benchmark.run --offline
+
+  docker-runner:
+    # The real container path: build the runner image under the name the code expects, then run the
+    # docker-marked tests (confinement, no network, timeout cleanup, demo fix verified in a container).
+    runs-on: ubuntu-latest
+    env:
+      RUNNER_IMAGE: web-healing-runner:latest
+      REQUIRE_DOCKER_TESTS: "1"  # fail instead of skipping if Docker or the image is unavailable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          pip install -e .
+      - name: Build runner image (local only, no push)
+        run: docker build -f infra/Dockerfile.runner -t "$RUNNER_IMAGE" .
+      - name: Docker runner tests
+        run: pytest tests -q -rs -m docker
+      - name: No containers left behind
+        run: test -z "$(docker ps -aq --filter name=heal-)"
 
   docker-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build Docker image targets (no push)

@@ -2,7 +2,8 @@
 
 NOTE ON ISOLATION:
 DockerRunner (`isolation = "container"`) is the default and the only runner that
-confines patched code (`--network none`, read-only root, dropped capabilities).
+confines patched code (`--network none`, read-only root, dropped capabilities, non-root user; only
+the throwaway sandbox copy at /work and a tmpfs /tmp are writable).
 SubprocessRunner (`isolation = "process-only"`) provides process-level isolation only
 (scrubbed environment variables, hard wall-clock timeout with process-group kill, POSIX
 resource limits, the sandbox copy's code files made read-only for the run and, on macOS where
@@ -97,8 +98,52 @@ def _import_check_result(returncode: int, stderr: str) -> tuple[bool, str]:
     return False, " | ".join(tail)[:600] or f"exit code {returncode}"
 
 
+_NOBODY = "65534"
+
+
+def _container_user() -> str:
+    """Run as the host user's own non-root uid:gid, so the container can write the throwaway sandbox
+    copy and the results dir (both owned by that user) and nothing else; root inside is never used.
+    If the service itself runs as root, fall back to nobody (see _open_for_nobody)."""
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    gid = os.getgid() if hasattr(os, "getgid") else 0
+    return f"{_NOBODY}:{_NOBODY}" if uid == 0 else f"{uid}:{gid}"
+
+
+def _open_for_nobody(*dirs: Path) -> None:
+    """Only when the host user is root: let `nobody` write the throwaway copy and results dir."""
+    if _container_user() != f"{_NOBODY}:{_NOBODY}":
+        return
+    for d in dirs:
+        for dirpath, dirnames, filenames in os.walk(d):
+            for name in [dirpath, *(os.path.join(dirpath, n) for n in dirnames + filenames)]:
+                try:
+                    os.chmod(name, os.stat(name).st_mode | 0o777 if os.path.isdir(name) else os.stat(name).st_mode | 0o666)
+                except OSError:
+                    pass
+
+
+def _remove_container(name: str, attempts: int = 5) -> None:
+    """Force-remove a container (running or still being created) and wait until it is gone."""
+    for _ in range(attempts):
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True, check=False, timeout=30)
+        listed = subprocess.run(
+            ["docker", "ps", "-aq", "--filter", f"name=^{name}$"], capture_output=True, text=True, check=False, timeout=30
+        )
+        if listed.returncode != 0 or not listed.stdout.strip():
+            return
+        time.sleep(1.0)
+
+
 class DockerRunner(TestRunner):
-    """Hardened container-isolated runner (docker run --network none ...)."""
+    """Hardened container-isolated runner (docker run --network none ...).
+
+    The sandbox is a throwaway COPY of the target, so it is mounted read-write at /work (apps under
+    test may create files next to their code, e.g. a SQLite database). Everything else stays locked
+    down: no network, read-only root filesystem, /tmp as a noexec tmpfs, all capabilities dropped,
+    no-new-privileges, pids/memory/cpu limits, a non-root user, no Docker socket and no host
+    environment variables (only the four -e values below).
+    """
 
     isolation = "container"
 
@@ -133,9 +178,9 @@ class DockerRunner(TestRunner):
             "--cpus",
             "1",
             "--user",
-            "65534:65534",
+            _container_user(),
             "-v",
-            f"{sandbox_path}:/work:ro",
+            f"{sandbox_path}:/work:rw",
             "-v",
             f"{results_dir}:/results:rw",
             "-w",
@@ -176,11 +221,14 @@ class DockerRunner(TestRunner):
         if shutil.which("docker") is None:
             raise RuntimeError("'docker' CLI is not available on PATH.")
         with tempfile.TemporaryDirectory(prefix="docker_results_") as res_str:
-            cmd = self._base_command(Path(path).resolve(), Path(res_str), f"heal-check-{uuid.uuid4().hex[:12]}")
+            name = f"heal-check-{uuid.uuid4().hex[:12]}"
+            _open_for_nobody(Path(path).resolve(), Path(res_str))
+            cmd = self._base_command(Path(path).resolve(), Path(res_str), name)
             cmd += ["python", "-c", _IMPORT_CHECK_CODE, *modules]
             try:
                 proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
             except subprocess.TimeoutExpired:
+                _remove_container(name)
                 return False, "import check timed out inside the runner container"
             return _import_check_result(proc.returncode, proc.stderr)
 
@@ -202,6 +250,7 @@ class DockerRunner(TestRunner):
         with tempfile.TemporaryDirectory(prefix="docker_results_") as res_str:
             results_dir = Path(res_str)
             xml_path = results_dir / "report.xml"
+            _open_for_nobody(sandbox_path, results_dir)
             cmd = self.build_command(sandbox_path, results_dir, container_name, targets=targets)
 
             proc = subprocess.Popen(
@@ -213,8 +262,14 @@ class DockerRunner(TestRunner):
             try:
                 out, err = proc.communicate(timeout=timeout)
             except subprocess.TimeoutExpired:
-                subprocess.run(["docker", "kill", container_name], capture_output=True, check=False)
-                proc.wait()
+                # rm -f works whether the container is running or still being created; then make sure
+                # the CLI process is gone too (bounded wait: a stuck CLI must not hang the service).
+                _remove_container(container_name)
+                proc.kill()
+                try:
+                    proc.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    logger.warning("docker CLI did not exit after removing container %s", container_name)
                 return TestSummary(
                     errors=1,
                     duration_s=time.perf_counter() - start,
