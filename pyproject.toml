@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "web-healing-agent"
+version = "0.1.0"
+description = "Lightweight ASGI capture middleware for Semantic AI for Autonomous Web Healing"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.0",
+    "starlette>=0.27",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["agent*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+markers = [
+    "live: marks tests that call live LLM APIs (skipped unless API key is set)",
+    "slow: marks slower end-to-end golden patch verification tests",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

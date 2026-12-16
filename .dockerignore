@@ -1,0 +1,13 @@
+.env
+.git
+.venv
+venv
+seman313
+__pycache__
+*.pyc
+*.db
+*.jsonl
+proposals/
+delivery_preview/
+.pytest_cache
+.ruff_cache
