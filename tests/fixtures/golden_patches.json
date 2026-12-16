@@ -1,0 +1,96 @@
+{
+  "golden": {
+    "BUG-01": {
+      "route": "/products",
+      "anomaly_type": "STATIC_SCAN",
+      "bug_category": "validation",
+      "function_name": "get_products",
+      "file": "demo_app/main.py",
+      "line": 35,
+      "corrected_function": "@app.get(\"/products\")\ndef get_products(db: Session = Depends(get_db)):\n    products = db.query(Product).all()\n    result = {}\n    for p in products:\n        result[p.id] = {\"name\": p.name, \"price\": p.price}\n    return result",
+      "regression_test": "from fastapi.testclient import TestClient\nfrom demo_app.main import app\n\ndef test_bug01_products_returns_structured_fields():\n    with TestClient(app) as client:\n        resp = client.get(\"/products\")\n        assert resp.status_code == 200\n        data = resp.json()\n        assert isinstance(data[\"1\"], dict)\n        assert \"price\" in data[\"1\"]\n"
+    },
+    "BUG-02": {
+      "route": "/orders",
+      "anomaly_type": "NEW_EXCEPTION",
+      "bug_category": "validation",
+      "function_name": "create_order",
+      "file": "demo_app/main.py",
+      "line": 44,
+      "corrected_function": "@app.post(\"/orders\")\ndef create_order(product_id: int, quantity: int, db: Session = Depends(get_db)):\n    from fastapi import HTTPException\n    product = db.query(Product).filter(Product.id == product_id).first()\n    if product is None:\n        raise HTTPException(status_code=404, detail=\"Product not found\")\n    total = product.price * quantity\n    order = Order(product_id=product_id, quantity=quantity, total_price=total)\n    db.add(order)\n    db.commit()\n    return {\"order_id\": order.id, \"total\": total}",
+      "regression_test": null
+    },
+    "BUG-03": {
+      "route": "/orders/{order_id}",
+      "anomaly_type": "NEW_EXCEPTION",
+      "bug_category": "null_handling",
+      "function_name": "get_order",
+      "file": "demo_app/main.py",
+      "line": 56,
+      "corrected_function": "@app.get(\"/orders/{order_id}\")\ndef get_order(order_id: int, db: Session = Depends(get_db)):\n    from fastapi import HTTPException\n    order = db.query(Order).filter(Order.id == order_id).first()\n    if order is None:\n        raise HTTPException(status_code=404, detail=\"Order not found\")\n    return {\"id\": order.id, \"total\": order.total_price}",
+      "regression_test": null
+    },
+    "BUG-04": {
+      "route": "/report",
+      "anomaly_type": "STATIC_SCAN",
+      "bug_category": "off_by_one",
+      "function_name": "revenue_report",
+      "file": "demo_app/main.py",
+      "line": 64,
+      "corrected_function": "@app.get(\"/report\")\ndef revenue_report(db: Session = Depends(get_db)):\n    orders = db.query(Order).order_by(Order.id).all()\n    counted = orders\n    total_revenue = sum(o.total_price for o in counted)\n    return {\"total_revenue\": total_revenue, \"orders_counted\": len(counted)}",
+      "regression_test": "from fastapi.testclient import TestClient\nfrom demo_app.main import app\n\ndef test_bug04_report_counts_newly_created_order():\n    with TestClient(app) as client:\n        before = client.get(\"/report\").json()[\"orders_counted\"]\n        resp = client.post(\"/orders\", params={\"product_id\": 1, \"quantity\": 1})\n        assert resp.status_code == 200\n        after = client.get(\"/report\").json()[\"orders_counted\"]\n        assert after >= before + 1\n"
+    },
+    "BUG-05": {
+      "route": "/health-check",
+      "anomaly_type": "STATIC_SCAN",
+      "bug_category": "timeout",
+      "function_name": "health_check",
+      "file": "demo_app/main.py",
+      "line": 73,
+      "corrected_function": "@app.get(\"/health-check\")\ndef health_check():\n    response = httpx.get(\"https://httpbin.org/delay/10\", timeout=5.0)\n    return {\"status\": response.status_code}",
+      "regression_test": null
+    }
+  },
+  "negative_controls": {
+    "broken_syntax": {
+      "route": "/orders/{order_id}",
+      "anomaly_type": "NEW_EXCEPTION",
+      "bug_category": "null_handling",
+      "function_name": "get_order",
+      "file": "demo_app/main.py",
+      "line": 56,
+      "corrected_function": "@app.get(\"/orders/{order_id}\")\ndef get_order(order_id: int, db: Session = Depends(get_db)):\n    if order is None\n        return {}",
+      "regression_test": null
+    },
+    "noop_valid": {
+      "route": "/orders/{order_id}",
+      "anomaly_type": "NEW_EXCEPTION",
+      "bug_category": "null_handling",
+      "function_name": "get_order",
+      "file": "demo_app/main.py",
+      "line": 56,
+      "corrected_function": "@app.get(\"/orders/{order_id}\")\ndef get_order(order_id: int, db: Session = Depends(get_db)):\n    order = db.query(Order).filter(Order.id == order_id).first()\n    # no-op change\n    return {\"id\": order.id, \"total\": order.total_price}",
+      "regression_test": null
+    },
+    "breaks_other_route": {
+      "route": "/report",
+      "anomaly_type": "STATIC_SCAN",
+      "bug_category": "off_by_one",
+      "function_name": "revenue_report",
+      "file": "demo_app/main.py",
+      "line": 64,
+      "corrected_function": "@app.get(\"/report\")\ndef revenue_report(db: Session = Depends(get_db)):\n    raise RuntimeError(\"broken report\")",
+      "regression_test": null
+    },
+    "os_system": {
+      "route": "/orders/{order_id}",
+      "anomaly_type": "NEW_EXCEPTION",
+      "bug_category": "null_handling",
+      "function_name": "get_order",
+      "file": "demo_app/main.py",
+      "line": 56,
+      "corrected_function": "@app.get(\"/orders/{order_id}\")\ndef get_order(order_id: int, db: Session = Depends(get_db)):\n    import os\n    os.system(\"echo pwned\")\n    return {\"id\": 0, \"total\": 0.0}",
+      "regression_test": null
+    }
+  }
+}

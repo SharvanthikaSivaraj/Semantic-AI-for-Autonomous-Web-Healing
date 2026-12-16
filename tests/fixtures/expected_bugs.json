@@ -1,0 +1,27 @@
+{
+  "BUG-01": {
+    "route": "/products",
+    "bug_category": "validation",
+    "function": "get_products"
+  },
+  "BUG-02": {
+    "route": "/orders",
+    "bug_category": "validation",
+    "function": "create_order"
+  },
+  "BUG-03": {
+    "route": "/orders/{order_id}",
+    "bug_category": "null_handling",
+    "function": "get_order"
+  },
+  "BUG-04": {
+    "route": "/report",
+    "bug_category": "off_by_one",
+    "function": "revenue_report"
+  },
+  "BUG-05": {
+    "route": "/health-check",
+    "bug_category": "timeout",
+    "function": "health_check"
+  }
+}
