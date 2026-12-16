@@ -2,11 +2,15 @@ from fastapi import FastAPI
 from sqlalchemy.orm import Session
 from fastapi import Depends
 import httpx
+from agent import attach
 
 from demo_app.database import Base, engine, get_db
 from demo_app.models import Product, Order
 
 app = FastAPI(title="Demo App - Seeded Bugs")
+
+# Capture middleware (two-line integration: `from agent import attach` above + this call)
+attach(app)
 
 Base.metadata.create_all(bind=engine)
 

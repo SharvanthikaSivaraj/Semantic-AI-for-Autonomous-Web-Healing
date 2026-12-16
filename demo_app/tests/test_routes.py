@@ -24,6 +24,18 @@ def test_report_includes_all_orders():
     assert response.status_code == 200
     # additional assertion added once seed orders exist
 
-def test_health_check_has_timeout():
-    """BUG-05: informational — will hang without timeout, run with a test timeout wrapper"""
-    pass  # covered via manual/integration test due to blocking nature
+def test_health_check_has_timeout(monkeypatch):
+    """BUG-05: should fail initially because httpx.get is called without a timeout"""
+    captured_kwargs = {}
+
+    class _DummyResponse:
+        status_code = 200
+
+    def _fake_get(url, **kwargs):
+        captured_kwargs.update(kwargs)
+        return _DummyResponse()
+
+    monkeypatch.setattr("demo_app.main.httpx.get", _fake_get)
+    response = client.get("/health-check")
+    assert response.status_code == 200
+    assert captured_kwargs.get("timeout") is not None

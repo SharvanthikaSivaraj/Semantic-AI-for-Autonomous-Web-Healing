@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, Float, DateTime
-from datetime import datetime
+from datetime import datetime, timezone
 from demo_app.database import Base
 
 class Product(Base):
@@ -15,4 +15,5 @@ class Order(Base):
     product_id = Column(Integer, nullable=False)
     quantity = Column(Integer, nullable=False)
     total_price = Column(Float, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    # Naive UTC, as utcnow() stored it (SQLite DateTime has no timezone).
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
