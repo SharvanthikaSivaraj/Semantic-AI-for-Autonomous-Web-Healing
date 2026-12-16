@@ -1,0 +1,7 @@
+{
+  "id": "val_01",
+  "category": "validation",
+  "expected_function": "create_item",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

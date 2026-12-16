@@ -1,0 +1,7 @@
+{
+  "id": "oos_01",
+  "category": "unknown",
+  "expected_function": "calc_tax",
+  "detectable_at_runtime": false,
+  "in_scope": false
+}

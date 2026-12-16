@@ -1,0 +1,4 @@
+{
+  "function_name": "recent_logs",
+  "corrected_function": "@app.get(\"/logs\")\ndef recent_logs():\n    selected = LOGS\n    return {\"logs\": selected}"
+}

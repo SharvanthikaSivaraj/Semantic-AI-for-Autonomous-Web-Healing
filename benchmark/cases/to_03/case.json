@@ -1,0 +1,7 @@
+{
+  "id": "to_03",
+  "category": "timeout",
+  "expected_function": "fetch_status",
+  "detectable_at_runtime": false,
+  "in_scope": true
+}

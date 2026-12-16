@@ -1,0 +1,7 @@
+{
+  "id": "null_02",
+  "category": "null_handling",
+  "expected_function": "get_profile_email",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

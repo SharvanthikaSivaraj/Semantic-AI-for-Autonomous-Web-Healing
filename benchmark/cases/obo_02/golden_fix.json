@@ -1,0 +1,4 @@
+{
+  "function_name": "sum_scores",
+  "corrected_function": "@app.get(\"/scores\")\ndef sum_scores():\n    part = SCORES\n    return {\"total\": sum(part)}"
+}

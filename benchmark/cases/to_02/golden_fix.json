@@ -1,0 +1,4 @@
+{
+  "function_name": "post_webhook",
+  "corrected_function": "@app.post(\"/webhook\")\ndef post_webhook():\n    r = httpx.post(\"https://example.com/hook\", timeout=5.0)\n    return {\"status\": r.status_code}"
+}

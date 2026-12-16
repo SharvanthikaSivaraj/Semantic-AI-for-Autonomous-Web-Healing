@@ -1,0 +1,38 @@
+{
+  "timestamp": "20261207T084614Z",
+  "offline": true,
+  "runs": 1,
+  "aggregate": {
+    "total_cases": 1,
+    "in_scope_cases": 1,
+    "detected": 1,
+    "located": 1,
+    "patches_produced": 1,
+    "patches_parse": 1,
+    "verified": 1,
+    "oracle_pass": 1,
+    "verifier_fp_rate": 0.0,
+    "verifier_fn_rate": 0.0,
+    "false_incident_count": 0,
+    "correct_decline_rate": 1.0,
+    "median_seconds": 1.856,
+    "llm_calls": 0
+  },
+  "cases": [
+    {
+      "case_id": "state_01",
+      "category": "unknown",
+      "in_scope": true,
+      "detected": true,
+      "located_right_func": true,
+      "patch_produced": true,
+      "patch_parses": true,
+      "verdict": "verified",
+      "oracle_pass": true,
+      "false_incidents": 0,
+      "correct_decline": false,
+      "duration_s": 1.8559288329997798,
+      "llm_calls": 0
+    }
+  ]
+}

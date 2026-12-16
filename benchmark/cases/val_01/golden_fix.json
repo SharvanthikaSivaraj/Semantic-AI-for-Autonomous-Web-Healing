@@ -1,0 +1,4 @@
+{
+  "function_name": "create_item",
+  "corrected_function": "@app.post(\"/items\")\ndef create_item(payload: dict):\n    from fastapi import HTTPException\n    if \"name\" not in payload:\n        raise HTTPException(status_code=422, detail=\"Missing name\")\n    return {\"name\": payload[\"name\"]}"
+}

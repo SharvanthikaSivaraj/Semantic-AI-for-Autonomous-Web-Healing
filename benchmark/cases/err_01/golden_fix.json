@@ -1,0 +1,4 @@
+{
+  "function_name": "parse_json_body",
+  "corrected_function": "@app.get(\"/decode\")\ndef parse_json_body(raw: str):\n    from fastapi import HTTPException\n    try:\n        return {\"data\": json.loads(raw)}\n    except json.JSONDecodeError:\n        raise HTTPException(status_code=400, detail=\"Invalid JSON\")"
+}

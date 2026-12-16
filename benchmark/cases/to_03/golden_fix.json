@@ -1,0 +1,4 @@
+{
+  "function_name": "fetch_status",
+  "corrected_function": "@app.get(\"/upstream\")\ndef fetch_status():\n    r = requests.get(\"https://example.com/status\", timeout=5.0)\n    return {\"status\": r.status_code}"
+}

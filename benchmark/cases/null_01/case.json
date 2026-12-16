@@ -1,0 +1,7 @@
+{
+  "id": "null_01",
+  "category": "null_handling",
+  "expected_function": "get_user",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

@@ -1,0 +1,128 @@
+# Isolation notes:
+# - The service container cannot start sibling containers (no Docker socket is mounted), so inside Compose the
+#   verification runner is process-only. That is opted into EXPLICITLY below and every report is
+#   stamped isolation="process-only". For container isolation run the service on a host with Docker
+#   (RUNNER=docker) instead.
+# - Only the demo app source is mounted into the service (read-only) as the target repository.
+services:
+  demo-app:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: demo
+    # Run from /target so stack-trace paths match the service's TARGET_APP_PATH (/target).
+    working_dir: /target
+    ports:
+      - "127.0.0.1:8000:8000"
+    # The demo app gets none of the API keys (least privilege).
+    environment:
+      LOG_FILE_PATH: /data/events.jsonl
+      DEMO_DB_PATH: /data/demo.db
+      PYTHONPATH: /target
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ../demo_app:/target/demo_app:ro
+      - data:/data:rw
+    read_only: true
+    user: appuser
+    tmpfs:
+      - /tmp:size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  service:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: service
+    ports:
+      - "127.0.0.1:8100:8100"
+    env_file:
+      - ../.env
+    environment:
+      TARGET_APP_PATH: /target
+      LOG_FILE_PATH: /data/events.jsonl
+      DB_PATH: /data/knowledge.db
+      PROPOSALS_DIR: /data/proposals
+      DEMO_DB_PATH: /data/demo.db
+      RUNNER: subprocess
+      ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ../demo_app:/target/demo_app:ro
+      - data:/data:rw
+    read_only: true
+    user: appuser
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    depends_on:
+      demo-app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: dashboard
+    ports:
+      - "127.0.0.1:8501:8501"
+    env_file:
+      - ../.env
+    environment:
+      DASHBOARD_API_URL: http://service:8100
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    read_only: true
+    user: appuser
+    tmpfs:
+      - /tmp:size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      service:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+volumes:
+  data:

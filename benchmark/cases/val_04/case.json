@@ -1,0 +1,7 @@
+{
+  "id": "val_04",
+  "category": "validation",
+  "expected_function": "get_config_key",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

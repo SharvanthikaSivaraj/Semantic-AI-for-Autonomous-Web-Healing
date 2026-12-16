@@ -1,0 +1,7 @@
+{
+  "id": "obo_03",
+  "category": "off_by_one",
+  "expected_function": "recent_logs",
+  "detectable_at_runtime": false,
+  "in_scope": true
+}

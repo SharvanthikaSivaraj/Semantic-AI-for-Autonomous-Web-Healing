@@ -1,0 +1,4 @@
+{
+  "function_name": "divide_vals",
+  "corrected_function": "@app.get(\"/divide\")\ndef divide_vals(a: float, b: float):\n    from fastapi import HTTPException\n    if b == 0:\n        raise HTTPException(status_code=400, detail=\"Division by zero\")\n    return {\"result\": a / b}"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "state_02",
+  "category": "unknown",
+  "expected_function": "get_cached_counter",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

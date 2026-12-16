@@ -1,0 +1,7 @@
+{
+  "id": "null_04",
+  "category": "null_handling",
+  "expected_function": "get_tag_len",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

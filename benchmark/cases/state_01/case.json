@@ -1,0 +1,7 @@
+{
+  "id": "state_01",
+  "category": "unknown",
+  "expected_function": "append_note",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

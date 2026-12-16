@@ -1,0 +1,7 @@
+{
+  "id": "err_02",
+  "category": "validation",
+  "expected_function": "pop_item",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

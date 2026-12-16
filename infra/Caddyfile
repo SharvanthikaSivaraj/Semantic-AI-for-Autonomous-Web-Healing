@@ -1,0 +1,10 @@
+{$PUBLIC_DOMAIN:localhost} {
+    # Expose only public read-only API endpoints and the Streamlit dashboard.
+    handle /public/* {
+        reverse_proxy 127.0.0.1:8100
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:8501
+    }
+}

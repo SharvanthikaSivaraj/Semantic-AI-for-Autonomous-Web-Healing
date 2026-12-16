@@ -1,0 +1,4 @@
+{
+  "function_name": "list_orders",
+  "corrected_function": "@app.get(\"/orders\")\ndef list_orders():\n    items = ORDERS\n    return {\"count\": len(items), \"items\": items}"
+}

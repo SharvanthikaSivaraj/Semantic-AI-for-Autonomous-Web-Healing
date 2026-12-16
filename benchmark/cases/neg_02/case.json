@@ -1,0 +1,7 @@
+{
+  "id": "neg_02",
+  "category": "none",
+  "expected_function": "echo_item",
+  "detectable_at_runtime": false,
+  "in_scope": false
+}

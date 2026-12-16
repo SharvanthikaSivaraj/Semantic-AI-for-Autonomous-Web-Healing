@@ -1,0 +1,7 @@
+{
+  "id": "oos_02",
+  "category": "unknown",
+  "expected_function": "choose_tier",
+  "detectable_at_runtime": false,
+  "in_scope": false
+}

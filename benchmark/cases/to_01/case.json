@@ -1,0 +1,7 @@
+{
+  "id": "to_01",
+  "category": "timeout",
+  "expected_function": "ping_upstream",
+  "detectable_at_runtime": false,
+  "in_scope": true
+}

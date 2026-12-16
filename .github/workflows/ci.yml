@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      # TODO: pin third-party actions to full commit SHAs when online
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+          pip install -e .
+      - name: Lint
+        run: ruff check .
+      - name: Fast test suite
+        env:
+          # Unit tests run fixture patches locally; production default requires Docker.
+          ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
+        run: pytest tests -q -m "not live and not slow"
+      - name: Dependency audit (informational)
+        continue-on-error: true
+        run: pip-audit -r requirements.txt
+
+  benchmark-offline:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          pip install -e .
+      - name: Slow tests
+        env:
+          ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
+        run: pytest tests -q -m "slow"
+      - name: Offline benchmark
+        env:
+          ALLOW_UNSAFE_SUBPROCESS_RUNNER: "1"
+        run: python -m benchmark.run --offline
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Docker image targets (no push)
+        run: |
+          docker build -f infra/Dockerfile --target demo .
+          docker build -f infra/Dockerfile --target service .
+          docker build -f infra/Dockerfile --target dashboard .
+          docker build -f infra/Dockerfile --target runner .

@@ -1,0 +1,7 @@
+{
+  "id": "err_01",
+  "category": "validation",
+  "expected_function": "parse_json_body",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

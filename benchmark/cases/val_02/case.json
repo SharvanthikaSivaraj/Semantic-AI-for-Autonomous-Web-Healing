@@ -1,0 +1,7 @@
+{
+  "id": "val_02",
+  "category": "validation",
+  "expected_function": "parse_qty",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

@@ -1,0 +1,7 @@
+{
+  "id": "null_03",
+  "category": "null_handling",
+  "expected_function": "get_discount",
+  "detectable_at_runtime": true,
+  "in_scope": true
+}

@@ -1,0 +1,4 @@
+{
+  "function_name": "parse_qty",
+  "corrected_function": "@app.get(\"/qty\")\ndef parse_qty(raw: str):\n    from fastapi import HTTPException\n    try:\n        return {\"qty\": int(raw)}\n    except ValueError:\n        raise HTTPException(status_code=400, detail=\"Invalid integer\")"
+}

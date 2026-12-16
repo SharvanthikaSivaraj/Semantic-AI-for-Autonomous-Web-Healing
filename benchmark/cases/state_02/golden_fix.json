@@ -1,0 +1,4 @@
+{
+  "function_name": "get_cached_counter",
+  "corrected_function": "@app.get(\"/counter/{key}\")\ndef get_cached_counter(key: str):\n    val = _CACHE.get(key, 0) + 1\n    _CACHE[key] = val\n    return {\"count\": val}"
+}

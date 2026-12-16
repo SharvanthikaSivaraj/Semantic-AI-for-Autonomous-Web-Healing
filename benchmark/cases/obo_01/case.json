@@ -1,0 +1,7 @@
+{
+  "id": "obo_01",
+  "category": "off_by_one",
+  "expected_function": "list_orders",
+  "detectable_at_runtime": false,
+  "in_scope": true
+}

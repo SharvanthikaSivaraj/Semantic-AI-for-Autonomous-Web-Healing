@@ -1,0 +1,7 @@
+{
+  "id": "neg_01",
+  "category": "none",
+  "expected_function": "ping",
+  "detectable_at_runtime": false,
+  "in_scope": false
+}

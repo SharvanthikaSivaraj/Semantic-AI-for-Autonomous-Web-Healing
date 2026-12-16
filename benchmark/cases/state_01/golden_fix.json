@@ -1,0 +1,4 @@
+{
+  "function_name": "append_note",
+  "corrected_function": "@app.post(\"/notes\")\ndef append_note(note: str):\n    return {\"notes\": [note]}"
+}
